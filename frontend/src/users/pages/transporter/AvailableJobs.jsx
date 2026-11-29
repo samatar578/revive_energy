@@ -65,12 +65,14 @@ const safeNumber = (value) => {
 /**
  * Resolve the transport fee for a job.
  * Priority:
- *   1. job.transport_fee
- *   2. job.estimated_earnings
- *   3. job.earnings
- *   4. job.transport_rate_per_unit × job.quantity  (computed fallback)
+ *   1. job.transport_fee                     (explicit, resolved by backend)
+ *   2. job.estimated_earnings                (backend alias)
+ *   3. job.earnings                          (backend alias)
+ *   4. job.collection_fee                    (admin-set fee on related listing)
+ *   5. job.transport_rate_per_unit × qty     (computed fallback)
  *
- * Returns { amount, source } where source is "explicit" | "computed" | "pending".
+ * Returns { amount, source } where source is
+ * "explicit" | "collection_fee" | "computed" | "pending".
  */
 const resolveFee = (job) => {
   if (!job) return { amount: 0, source: "pending" };
@@ -83,6 +85,10 @@ const resolveFee = (job) => {
 
   const earnings = safeNumber(job.earnings);
   if (earnings > 0) return { amount: earnings, source: "explicit" };
+
+  // Admin-set fixed fee on the listing (most common case)
+  const collection = safeNumber(job.collection_fee);
+  if (collection > 0) return { amount: collection, source: "collection_fee" };
 
   // Compute from rate × quantity as a last resort
   const rate = safeNumber(job.transport_rate_per_unit);

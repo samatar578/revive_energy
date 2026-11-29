@@ -1,3 +1,4 @@
+# routes/transporter.py
 from flask import Blueprint, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from utils.decorators import role_required
@@ -15,15 +16,81 @@ from models import (
 transporter_bp = Blueprint("transporter", __name__)
 
 
+# ═══════════════════════════════════════════════════════════════
+# HELPERS
+# ═══════════════════════════════════════════════════════════════
+
+def _safe_float(value, default=0.0):
+    try:
+        return float(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
+def _resolve_transport_fee(job, listing):
+    """
+    Return (amount, source).
+
+    Resolution order:
+        1. job.transport_fee                                (explicit on job)
+        2. listing.collection_fee                           (admin-set fixed fee)
+        3. listing.transport_rate_per_unit × job.quantity   (per-unit fallback)
+        4. Payment linked to this job or request            (transporter_amount)
+        5. 0
+
+    Source strings:
+        "job"                    → from job.transport_fee
+        "listing.collection_fee" → from listing
+        "listing.rate_x_qty"     → computed from rate × qty
+        "payment"                → from the Payment row
+        "pending"                → no source found
+    """
+    # 1. job.transport_fee
+    explicit = _safe_float(getattr(job, "transport_fee", 0))
+    if explicit > 0:
+        return explicit, "job"
+
+    # 2 & 3. Listing-derived
+    if listing is not None:
+        collection_fee = _safe_float(getattr(listing, "collection_fee", 0))
+        if collection_fee > 0:
+            return collection_fee, "listing.collection_fee"
+
+        rate = _safe_float(getattr(listing, "transport_rate_per_unit", 0))
+        qty = _safe_float(getattr(job, "quantity", 0))
+        if rate > 0 and qty > 0:
+            return round(rate * qty, 2), "listing.rate_x_qty"
+
+    # 4. Payment fallback — the producer already paid, so the amount lives here
+    payment = None
+    if job.id:
+        payment = Payment.query.filter_by(transport_job_id=job.id).first()
+    if not payment and job.request_id:
+        payment = (
+            Payment.query
+            .filter_by(request_id=job.request_id)
+            .order_by(Payment.id.desc())
+            .first()
+        )
+    if payment:
+        fee = (
+            _safe_float(payment.transporter_amount)
+            or _safe_float(getattr(payment, "transport_fee", 0))
+        )
+        if fee > 0:
+            return fee, "payment"
+
+    # 5. Nothing found
+    return 0.0, "pending"
+
+
 def job_to_dict(job):
-    """
-    Convert a TransportJob to a dictionary with full related names.
-    """
-    supplier = User.query.get(job.supplier_id)
-    producer = User.query.get(job.producer_id)
+    supplier = User.query.get(job.supplier_id) if job.supplier_id else None
+    producer = User.query.get(job.producer_id) if job.producer_id else None
     transporter = User.query.get(job.transporter_id) if job.transporter_id else None
     listing = WasteListing.query.get(job.listing_id) if job.listing_id else None
-    transport_fee = getattr(job, "transport_fee", 0) or 0
+
+    transport_fee, fee_source = _resolve_transport_fee(job, listing)
 
     return {
         "id": job.id,
@@ -31,17 +98,44 @@ def job_to_dict(job):
         "listing_id": job.listing_id,
         "supplier_id": job.supplier_id,
         "supplier_name": supplier.full_name if supplier else "Unknown Supplier",
+        "supplier_phone": getattr(supplier, "phone", None) if supplier else None,
+        "supplier_email": getattr(supplier, "email", None) if supplier else None,
         "producer_id": job.producer_id,
         "producer_name": producer.full_name if producer else "Unknown Producer",
+        "producer_phone": getattr(producer, "phone", None) if producer else None,
+        "producer_email": getattr(producer, "email", None) if producer else None,
         "transporter_id": job.transporter_id,
         "transporter_name": transporter.full_name if transporter else "Not assigned",
         "waste_type": job.waste_type,
-        "quantity": job.quantity,
+        "quantity": _safe_float(job.quantity),
         "unit": listing.unit if listing else "kg",
         "pickup_location": job.pickup_location,
         "delivery_location": job.delivery_location,
         "status": job.status,
+
+        # ── Fee fields (frontend prefers `transport_fee`) ──
         "transport_fee": transport_fee,
+        "estimated_earnings": transport_fee,
+        "earnings": transport_fee,
+        "fee_source": fee_source,
+
+        # Listing-level pricing (breakdown, if the UI wants it)
+        "transport_rate_per_unit": _safe_float(
+            getattr(listing, "transport_rate_per_unit", 0)
+        ) if listing else 0.0,
+        "collection_fee": _safe_float(
+            getattr(listing, "collection_fee", 0)
+        ) if listing else 0.0,
+        "waste_value": _safe_float(
+            getattr(listing, "waste_value", 0)
+        ) if listing else 0.0,
+        "platform_fee": _safe_float(
+            getattr(listing, "platform_fee", 0)
+        ) if listing else 0.0,
+        "total_amount": _safe_float(
+            getattr(listing, "total_amount", 0)
+        ) if listing else 0.0,
+
         "created_at": job.created_at.isoformat() if job.created_at else None,
     }
 
@@ -53,7 +147,8 @@ def notification_to_dict(notification):
         "message": notification.message,
         "type": notification.type,
         "is_read": notification.is_read,
-        "created_at": notification.created_at.isoformat() if notification.created_at else None,
+        "created_at": notification.created_at.isoformat()
+        if notification.created_at else None,
     }
 
 
@@ -79,6 +174,10 @@ def create_notification(user_id, title, message, notification_type="transport"):
     db.session.add(notification)
 
 
+# ═══════════════════════════════════════════════════════════════
+# ENDPOINTS
+# ═══════════════════════════════════════════════════════════════
+
 @transporter_bp.route("/transporter/dashboard", methods=["GET"])
 @jwt_required()
 @role_required("transporter", "transport-partner")
@@ -94,10 +193,11 @@ def transporter_dashboard():
         status="accepted",
     ).order_by(TransportJob.created_at.desc()).all()
 
-    # ─── Include approved_for_pickup in active deliveries ──────────
     active_deliveries = TransportJob.query.filter(
         TransportJob.transporter_id == current_user_id,
-        TransportJob.status.in_(["accepted", "approved_for_pickup", "picked_up", "in_transit"]),
+        TransportJob.status.in_(
+            ["accepted", "approved_for_pickup", "picked_up", "in_transit"]
+        ),
     ).order_by(TransportJob.created_at.desc()).all()
 
     completed_deliveries_count = TransportJob.query.filter(
@@ -155,7 +255,6 @@ def accept_job(job_id):
     if listing:
         listing.status = "assigned"
 
-    # Create conversation if not exists
     existing_conversation = Conversation.query.filter_by(transport_job_id=job.id).first()
     if not existing_conversation:
         conversation = Conversation(
@@ -192,7 +291,6 @@ def accept_job(job_id):
 def get_accepted_jobs():
     current_user_id = int(get_jwt_identity())
 
-    # ─── Include approved_for_pickup in the list ──────────────────
     jobs = TransportJob.query.filter(
         TransportJob.transporter_id == current_user_id,
         TransportJob.status.in_([
@@ -201,7 +299,7 @@ def get_accepted_jobs():
             "picked_up",
             "in_transit",
             "delivered",
-            "completed"
+            "completed",
         ]),
     ).order_by(TransportJob.created_at.desc()).all()
 
@@ -221,7 +319,6 @@ def mark_picked_up(job_id):
     if job.transporter_id != current_user_id:
         return jsonify({"message": "You are not assigned to this job"}), 403
 
-    # ─── FIX: Only allow if supplier has approved the pickup ──────
     if job.status != "approved_for_pickup":
         return jsonify({
             "message": "Pickup has not been approved by the supplier yet. Please wait for approval."
@@ -349,18 +446,20 @@ def transporter_earnings():
         TransportJob.status.in_(["delivered", "completed"]),
     ).count()
 
-    total_earnings = sum((p.transporter_amount or p.transport_fee or p.amount or 0) for p in payments)
+    total_earnings = sum(
+        (p.transporter_amount or p.transport_fee or p.amount or 0) for p in payments
+    )
 
     released_earnings = sum(
         (p.transporter_amount or p.transport_fee or p.amount or 0)
         for p in payments
-        if (p.status == "paid" or p.status == "released" or p.payment_status == "paid")
+        if p.status in ("paid", "released") or p.payment_status == "paid"
     )
 
     pending_earnings = sum(
         (p.transporter_amount or p.transport_fee or p.amount or 0)
         for p in payments
-        if (p.status == "pending" or p.payment_status == "pending")
+        if p.status == "pending" or p.payment_status == "pending"
     )
 
     return jsonify({

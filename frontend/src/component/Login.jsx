@@ -484,6 +484,9 @@ function Login() {
       localStorage.setItem("isAuthenticated", "true");
       localStorage.setItem("loginTime", new Date().toISOString());
 
+      // Notify navbar to re-read auth state
+      window.dispatchEvent(new Event("authChange"));
+
       toast.update(toastId, {
         render: `Welcome ${data.user.full_name}! 🎉`,
         type: "success",
@@ -1103,8 +1106,8 @@ function Login() {
                     <Recycle className="w-5 h-5" />
                   </div>
                   <span className="brand-wordmark">
-                    Re<span className="text-emerald-600">V</span>ive
-                    <span className="text-emerald-600"> Energy</span>
+                    Re<span className="text-[#11402D]">V</span>ive
+                    <span className="text-[#11402D]"> Energy</span>
                   </span>
                 </div>
               </div>
@@ -1137,7 +1140,7 @@ function Login() {
                     <button
                       type="button"
                       onClick={() => setShowForgotPassword(true)}
-                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline -mt-2"
+                      className="text-xs font-semibold text-[#11402D] hover:text-[#0A2115] hover:underline -mt-2"
                     >
                       Forgot password?
                     </button>
@@ -1194,7 +1197,7 @@ function Login() {
                 Don't have an account?{" "}
                 <Link
                   to="/register"
-                  className="font-semibold text-emerald-700 hover:underline"
+                  className="font-semibold text-[#11402D] hover:underline"
                 >
                   Create one
                 </Link>
@@ -1256,7 +1259,7 @@ function Label({ children }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STYLES — homepage background + decorative grid & glows
+   STYLES — balanced dot-grid background + branded wordmark
    ═══════════════════════════════════════════════════════════════ */
 const STYLES = `
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -1282,32 +1285,61 @@ const STYLES = `
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  overflow: hidden;
 }
+
+/* Dot grid — subtle, balanced, refined */
 .auth-bg-grid {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(17, 64, 45, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(17, 64, 45, 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at 50% 45%, black 20%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, black 20%, transparent 75%);
+  background-image: radial-gradient(
+    circle,
+    rgba(17, 64, 45, 0.18) 1.2px,
+    transparent 1.3px
+  );
+  background-size: 26px 26px;
+  mask-image: radial-gradient(
+    ellipse at 50% 50%,
+    black 40%,
+    transparent 90%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse at 50% 50%,
+    black 40%,
+    transparent 90%
+  );
 }
+
+/* Soft glows — ambient warmth, not colored blobs */
 .auth-bg-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(120px);
-  opacity: 0.55;
+  filter: blur(110px);
+  opacity: 0.4;
 }
 .auth-bg-glow-a {
-  width: 480px; height: 480px;
-  top: -12%; left: -8%;
-  background: radial-gradient(circle, rgba(163, 230, 53, 0.5), transparent 65%);
+  width: 620px;
+  height: 620px;
+  top: -18%;
+  left: -15%;
+  background: radial-gradient(
+    circle,
+    rgba(156, 240, 107, 0.85) 0%,
+    rgba(156, 240, 107, 0.25) 40%,
+    transparent 70%
+  );
 }
 .auth-bg-glow-b {
-  width: 420px; height: 420px;
-  bottom: -14%; right: -6%;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.4), transparent 65%);
+  width: 560px;
+  height: 560px;
+  bottom: -20%;
+  right: -12%;
+  background: radial-gradient(
+    circle,
+    rgba(52, 211, 153, 0.75) 0%,
+    rgba(52, 211, 153, 0.2) 40%,
+    transparent 70%
+  );
 }
 
 /* ─── Card ───────────────────────────────────────────────── */

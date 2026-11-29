@@ -27,6 +27,17 @@ import {
   Plus,
   X,
   Star,
+  Factory,
+  Trash2,
+  Package,
+  FlaskConical,
+  Pill,
+  Beaker,
+  Utensils,
+  Disc3,
+  Container,
+  HardHat,
+  Waves,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -44,10 +55,8 @@ const WhatsAppIcon = ({ className, color = "#25D366" }) => (
 );
 
 /* ─── ANIMATED TRUCK SVGs ────────────────────────────────────── */
-/* Stage 0 — Household: truck loaded with household waste bags */
 const TruckHousehold = ({ size = 80 }) => (
   <svg width={size} height={size * 0.65} viewBox="0 0 120 78" fill="none" xmlns="http://www.w3.org/2000/svg">
-    {/* Cab */}
     <rect x="72" y="28" width="42" height="36" rx="4" fill="#11402D"/>
     <rect x="80" y="32" width="28" height="18" rx="2" fill="#9CF06B" opacity="0.9"/>
     <rect x="82" y="34" width="8" height="8" rx="1" fill="white" opacity="0.4"/>
@@ -70,7 +79,6 @@ const TruckHousehold = ({ size = 80 }) => (
   </svg>
 );
 
-/* Stage 1 — Recycling company: open-top truck with sorted recyclables */
 const TruckSorting = ({ size = 80 }) => (
   <svg width={size} height={size * 0.65} viewBox="0 0 120 78" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="72" y="28" width="42" height="36" rx="4" fill="#1e3a8a"/>
@@ -98,7 +106,6 @@ const TruckSorting = ({ size = 80 }) => (
   </svg>
 );
 
-/* Stage 2 — Community centre: flat-bed with compressed bales */
 const TruckBales = ({ size = 80 }) => (
   <svg width={size} height={size * 0.65} viewBox="0 0 120 78" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="72" y="28" width="42" height="36" rx="4" fill="#78350f"/>
@@ -129,7 +136,6 @@ const TruckBales = ({ size = 80 }) => (
   </svg>
 );
 
-/* Stage 3 — Recycling plant: tanker / enclosed trailer with energy symbol */
 const TruckEnergy = ({ size = 80 }) => (
   <svg width={size} height={size * 0.65} viewBox="0 0 120 78" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="72" y="20" width="44" height="44" rx="6" fill="#0A1A0F"/>
@@ -155,7 +161,6 @@ const TruckEnergy = ({ size = 80 }) => (
   </svg>
 );
 
-/* TRUCK STAGES MAP */
 const TRUCK_STAGES = [
   { Component: TruckHousehold, label: "Waste Loaded", color: "#4ade80", cargoDesc: "Full of household waste bags" },
   { Component: TruckSorting, label: "Sorted Materials", color: "#60a5fa", cargoDesc: "Carrying sorted plastic grades" },
@@ -163,7 +168,6 @@ const TRUCK_STAGES = [
   { Component: TruckEnergy, label: "Energy Delivery", color: "#9CF06B", cargoDesc: "Clean energy output — biogas & power" },
 ];
 
-/* ── ROUTE WAYPOINTS (percent of svg viewport) ── */
 const WAYPOINTS = [
   { x: 8,  y: 62, name: "Household Pickup",    icon: "🏠", detail: "2.4 t collected" },
   { x: 35, y: 30, name: "Recycling Companies", icon: "🏢", detail: "Sorting in progress" },
@@ -171,7 +175,6 @@ const WAYPOINTS = [
   { x: 88, y: 35, name: "Recycling Plant",     icon: "♻️", detail: "Processing facility" },
 ];
 
-/* Cubic bezier path through 4 waypoints */
 const ROUTE_PATH = `
   M ${WAYPOINTS[0].x} ${WAYPOINTS[0].y}
   C ${WAYPOINTS[0].x + 12} ${WAYPOINTS[0].y - 18},
@@ -473,36 +476,45 @@ export default function ReViveEnergyHomepage() {
     },
   ];
 
-  const marqueeItems = [
-    { icon: "🗑️", label: "Organic Waste" },
-    { icon: "🌾", label: "Agricultural Waste" },
-    { icon: "♻️", label: "Plastic Waste" },
-    { icon: "🏭", label: "Industrial Waste" },
-    { icon: "🪵", label: "Biomass Waste" },
+  const facilityTypes = [
+    { icon: Recycle,      label: "Recycling Plants" },
+    { icon: Package,      label: "Waste Recycling" },
+    { icon: Factory,      label: "Refuse Derived Fuel (RDF)" },
+    { icon: Building2,    label: "Cement Plant" },
+    { icon: Trash2,       label: "MSW Treatment & Disposal Line" },
+    { icon: Container,    label: "Hazardous Waste Disposal Center" },
+    { icon: Disc3,        label: "Tyres Treatment & Disposal Line" },
+    { icon: FlaskConical, label: "Chemical Plant" },
+    { icon: Pill,         label: "Pharmaceutical Plant" },
+    { icon: Beaker,       label: "Biomass & Fermentation Plant" },
+    { icon: Zap,          label: "Power Plant" },
+    { icon: HardHat,      label: "Mine Sludge & Coke Disposal" },
+    { icon: Waves,        label: "Sewage Disposal Plant" },
+    { icon: Utensils,     label: "Food Industry" },
   ];
 
   const quickActions = [
-    { 
-      icon: Mail, 
-      label: "Email", 
+    {
+      icon: Mail,
+      label: "Email",
       color: "#34D399",
       onClick: () => window.location.href = "mailto:samatar578@gmail.com"
     },
-    { 
-      icon: Phone, 
-      label: "Call Us", 
+    {
+      icon: Phone,
+      label: "Call Us",
       color: "#60A5FA",
       onClick: () => window.location.href = "tel:+254727568271"
     },
-    { 
+    {
       icon: MessageSquare,
-      label: "Live Chat", 
+      label: "Live Chat",
       color: "#3B82F6",
       onClick: () => alert("💬 Live chat coming soon! For now, please email us.")
     },
-    { 
+    {
       icon: WhatsAppIcon,
-      label: "WhatsApp", 
+      label: "WhatsApp",
       color: "#25D366",
       onClick: () => window.open("https://wa.me/254727568271", "_blank")
     },
@@ -548,24 +560,6 @@ export default function ReViveEnergyHomepage() {
         .font-mono-cw {
           font-family: 'JetBrains Mono', monospace;
         }
-
-        @keyframes marquee {
-          0% {
-            transform: translateX(0);
-          }
-          100% {
-            transform: translateX(-50%);
-          }
-        }
-
-        .marquee-track {
-          animation: marquee 25s linear infinite;
-          width: max-content;
-        }
-
-        .marquee-track:hover {
-          animation-play-state: paused;
-        }
       `}</style>
 
       {/* ─── HERO ────────────────────────────────────────────────── */}
@@ -600,7 +594,7 @@ export default function ReViveEnergyHomepage() {
             </p>
 
             <div className="mt-8 flex flex-col sm:flex-row gap-4">
-              <button 
+              <button
                 onClick={() => scrollToSection("solutions")}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[#11402D] text-white font-semibold text-sm sm:text-[15px] hover:bg-[#0C2F20] transition-colors flex items-center justify-center gap-2 shadow-[0_8px_24px_-8px_rgba(17,64,45,0.5)]"
               >
@@ -608,7 +602,7 @@ export default function ReViveEnergyHomepage() {
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <button 
+              <button
                 onClick={() => alert("📄 Impact report download will begin shortly.")}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-full border border-[#142019]/15 font-semibold text-sm sm:text-[15px] hover:border-[#11402D]/40 hover:bg-white transition-colors"
               >
@@ -663,9 +657,9 @@ export default function ReViveEnergyHomepage() {
                   alt="Renewable energy field"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
-                
+
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B2417]/50 via-transparent to-transparent" />
-                
+
                 <AnimatePresence>
                   {isQuickActionsOpen && (
                     <motion.div
@@ -738,38 +732,45 @@ export default function ReViveEnergyHomepage() {
         </div>
       </section>
 
-      {/* ─── ★ UPDATED MARQUEE ★ ──────────────────────────────────── */}
-      <section className="bg-[#F6F8F4] py-12 sm:py-16 lg:py-20">
+      {/* ─── FACILITIES & PROCESSING PLANTS ─────────────────────── */}
+      <section className="bg-[#F6F8F4] py-14 sm:py-16 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="text-center mb-10">
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#0E2A1C] tracking-tight">
+          <div className="text-center mb-10 sm:mb-12">
+            <p className="text-sm font-mono-cw uppercase tracking-wider text-[#11402D]/70 mb-3">
+              Facilities & Processing
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#0E2A1C] tracking-tight leading-tight">
               We Revive Energy From Waste Streams
             </h2>
-            <p className="mt-3 text-lg text-[#142019]/65 max-w-2xl mx-auto">
-              Transforming waste into clean energy, sustainable products, and a circular economy.
+            <p className="mt-4 text-base sm:text-lg text-[#142019]/65 max-w-2xl mx-auto">
+              A full ecosystem of facilities that handle, sort, and convert
+              every category of waste into clean, usable energy.
             </p>
           </div>
 
-          <div className="relative overflow-hidden border-t border-b border-[#E5EDE8]">
-            {/* Gradient fades (matches ASAL iLab) */}
-            <div className="absolute left-0 top-0 bottom-0 w-20 z-10 bg-gradient-to-r from-[#F6F8F4] to-transparent pointer-events-none" />
-            <div className="absolute right-0 top-0 bottom-0 w-20 z-10 bg-gradient-to-l from-[#F6F8F4] to-transparent pointer-events-none" />
-
-            <div className="marquee-track flex items-center">
-              {[...marqueeItems, ...marqueeItems].map((item, index) => (
-                <div
-                  key={index}
-                  className="flex-shrink-0 flex items-center gap-4 px-10 py-8 border-r border-[#E5EDE8] last:border-r-0 group"
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4">
+            {facilityTypes.map((facility, index) => {
+              const Icon = facility.icon;
+              return (
+                <motion.div
+                  key={facility.label}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-60px" }}
+                  transition={{ duration: 0.4, delay: index * 0.03 }}
+                  className="group relative flex aspect-square flex-col items-center justify-center gap-3 rounded-2xl border border-[#E5EDE8] bg-white p-3 sm:p-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#11402D]/30 hover:shadow-[0_12px_32px_-12px_rgba(17,64,45,0.18)]"
                 >
-                  <span className="text-5xl sm:text-6xl transition-all duration-500 group-hover:scale-110">
-                    {item.icon}
+                  <Icon
+                    className="h-9 w-9 sm:h-11 sm:w-11 text-[#0E2A1C] transition-transform duration-300 group-hover:scale-110"
+                    strokeWidth={1.25}
+                    absoluteStrokeWidth
+                  />
+                  <span className="font-display text-[9px] sm:text-[10.5px] font-semibold uppercase tracking-[0.06em] text-center text-[#0E2A1C] leading-tight px-0.5">
+                    {facility.label}
                   </span>
-                  <span className="font-display font-semibold text-base sm:text-lg whitespace-nowrap text-[#0E2A1C] opacity-60 group-hover:opacity-100 transition-all duration-500">
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -808,7 +809,6 @@ export default function ReViveEnergyHomepage() {
           ))}
         </div>
 
-        {/* ── ReViveRoute ── */}
         <ReViveRoute />
       </section>
 
@@ -823,7 +823,7 @@ export default function ReViveEnergyHomepage() {
               Conversion technology matched to every waste stream.
             </h2>
           </div>
-          <button 
+          <button
             onClick={() => scrollToSection("solutions")}
             className="flex items-center gap-2 font-semibold text-[#11402D] group"
           >
@@ -1014,14 +1014,14 @@ export default function ReViveEnergyHomepage() {
             financing models, and deployment timelines.
           </p>
           <div className="mt-9 flex flex-col sm:flex-row justify-center gap-4">
-            <button 
+            <button
               onClick={() => scrollToSection("contact")}
               className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-white text-[#0E2A1C] font-semibold text-sm sm:text-[15px] hover:bg-[#F5F4F0] transition-colors flex items-center justify-center gap-2"
             >
               Schedule a Consultation
               <ArrowRight className="w-4 h-4" />
             </button>
-            <button 
+            <button
               onClick={() => alert("📘 Brochure download will begin shortly.")}
               className="w-full sm:w-auto px-7 py-3.5 rounded-full border border-white/30 text-white font-semibold text-sm sm:text-[15px] hover:bg-white/10 transition-colors"
             >

@@ -1,30 +1,12 @@
 // src/users/pages/supplier/PostWaste.jsx
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft,
-  Package,
-  MapPin,
-  FileText,
-  Upload,
-  X,
-  Calendar,
-  Clock,
-  Phone,
-  User,
-  Building2,
-  Tag,
-  Info,
-  ChevronRight,
-  ChevronLeft,
-  Loader,
-  CheckCircle,
-  AlertCircle,
-  Trash2,
-  Edit,
-  Eye,
-  Shield,
-  Award,
+  ArrowLeft, Package, MapPin, FileText, Upload, X, Calendar, Clock,
+  Phone, User, Building2, Tag, Info, ChevronRight, ChevronLeft,
+  Loader, CheckCircle, AlertCircle, ShieldCheck, Image as ImageIcon,
+  Check
 } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -41,7 +23,6 @@ export default function PostWaste() {
   const [isDragging, setIsDragging] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [user, setUser] = useState(null);
 
   const [formData, setFormData] = useState({
     waste_type: "",
@@ -67,49 +48,34 @@ export default function PostWaste() {
     if (stored) {
       try {
         const userData = JSON.parse(stored);
-        setUser(userData);
         setFormData((prev) => ({
           ...prev,
           contact_person: userData.full_name || "",
           contact_phone: userData.phone || "",
         }));
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
   }, []);
 
-  // ─── Validation ──────────────────────────────────────────────
+  // ─── Validation Logic (Unchanged) ─────────────────────────────
   const validateField = (name, value) => {
     switch (name) {
-      case "waste_type":
-        return value.trim() ? "" : "Waste type is required";
-      case "category":
-        return value ? "" : "Category is required";
-      case "quantity":
-        return value && Number(value) > 0 ? "" : "Valid quantity is required";
-      case "location":
-        return value.trim() ? "" : "Location is required";
-      case "pickup_address":
-        return value.trim() ? "" : "Pickup address is required";
-      case "pickup_date":
-        return value ? "" : "Pickup date is required";
-      case "pickup_time":
-        return value ? "" : "Pickup time is required";
-      default:
-        return "";
+      case "waste_type": return value.trim() ? "" : "Waste type is required";
+      case "category": return value ? "" : "Category is required";
+      case "quantity": return value && Number(value) > 0 ? "" : "Enter a valid quantity";
+      case "location": return value.trim() ? "" : "Location is required";
+      case "pickup_address": return value.trim() ? "" : "Pickup address is required";
+      case "pickup_date": return value ? "" : "Pickup date is required";
+      case "pickup_time": return value ? "" : "Pickup time is required";
+      default: return "";
     }
   };
 
   const validateStep = (stepNumber) => {
     const errors = {};
     let fields = [];
-
-    if (stepNumber === 1) {
-      fields = ["waste_type", "category", "quantity"];
-    } else if (stepNumber === 2) {
-      fields = ["location", "pickup_address", "pickup_date", "pickup_time"];
-    }
+    if (stepNumber === 1) fields = ["waste_type", "category", "quantity"];
+    if (stepNumber === 2) fields = ["location", "pickup_address", "pickup_date", "pickup_time"];
 
     fields.forEach((field) => {
       const err = validateField(field, formData[field]);
@@ -117,6 +83,12 @@ export default function PostWaste() {
     });
 
     setFormErrors(errors);
+    setTouched((prev) => {
+      const next = { ...prev };
+      fields.forEach((f) => (next[f] = true));
+      return next;
+    });
+
     return Object.keys(errors).length === 0;
   };
 
@@ -124,56 +96,27 @@ export default function PostWaste() {
     const { name, value } = e.target;
     setTouched((prev) => ({ ...prev, [name]: true }));
     const err = validateField(name, value);
-    if (err) {
-      setFormErrors((prev) => ({ ...prev, [name]: err }));
-    } else {
-      setFormErrors((prev) => {
-        const updated = { ...prev };
-        delete updated[name];
-        return updated;
-      });
-    }
+    setFormErrors((prev) => (err ? { ...prev, [name]: err } : { ...prev, [name]: undefined }));
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    // Clear error on change
-    setFormErrors((prev) => {
-      const updated = { ...prev };
-      delete updated[name];
-      return updated;
-    });
+    setFormErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
   // ─── Image handling ──────────────────────────────────────────
   const handleImage = (file) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please upload a valid image file.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image size must be less than 5MB.");
-      return;
-    }
+    if (!file.type.startsWith("image/")) return setError("Please upload an image file.");
+    if (file.size > 5 * 1024 * 1024) return setError("Image must be less than 5MB.");
     const reader = new FileReader();
     reader.onload = (e) => {
       setImagePreview(e.target.result);
       setFormData((prev) => ({ ...prev, image_url: e.target.result }));
+      setError("");
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleImageUpload = (e) => {
-    handleImage(e.target.files?.[0]);
-    e.target.value = "";
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    handleImage(e.dataTransfer.files?.[0]);
   };
 
   const removeImage = () => {
@@ -209,17 +152,12 @@ export default function PostWaste() {
       if (!token) throw new Error("You are not logged in.");
 
       const payload = {
-        waste_type: formData.waste_type.trim(),
-        category: formData.category,
+        ...formData,
         quantity: Number(formData.quantity),
-        unit: formData.unit,
+        waste_type: formData.waste_type.trim(),
         location: formData.location.trim(),
         pickup_address: formData.pickup_address.trim(),
-        pickup_date: formData.pickup_date,
-        pickup_time: formData.pickup_time,
-        availability_window: formData.availability_window,
         description: formData.description.trim(),
-        image_url: formData.image_url,
         special_handling: formData.special_handling.trim(),
         contact_person: formData.contact_person.trim(),
         contact_phone: formData.contact_phone.trim(),
@@ -228,19 +166,15 @@ export default function PostWaste() {
 
       const response = await fetch(`${API_URL}/supplier/listings`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Failed to create waste listing.");
 
-      // ✅ UPDATED: success message confirms email notifications
-      setSuccess("✅ Waste listing created successfully! All producers have been notified by email.");
-      setTimeout(() => navigate("/dashboard/listings"), 1500);
+      setSuccess("Listing published successfully! Producers are being notified.");
+      setTimeout(() => navigate("/dashboard/listings"), 2000);
     } catch (err) {
       setError(err.message || "Something went wrong.");
     } finally {
@@ -248,506 +182,464 @@ export default function PostWaste() {
     }
   };
 
-  // ─── Helper: input classes ──────────────────────────────────
-  const inputClass = (field) =>
-    `w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#9CF06B] ${
-      formErrors[field] && touched[field] ? "border-red-500 ring-2 ring-red-100" : "border-gray-200"
-    }`;
-
-  const iconInputClass = (field) =>
-    `w-full rounded-xl border bg-gray-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#9CF06B] ${
-      formErrors[field] && touched[field] ? "border-red-500 ring-2 ring-red-100" : "border-gray-200"
-    }`;
-
-  // ─── Waste type options ──────────────────────────────────────
   const wasteTypes = [
-    "Organic Waste",
-    "Food Waste",
-    "Agricultural Waste",
-    "Plastic Waste",
-    "Paper & Cardboard",
-    "Industrial Waste",
-    "E-Waste",
-    "Textile Waste",
-    "Construction Waste",
-    "Biomass Waste",
-    "Mixed Waste",
-    "Other",
+    "Organic Waste", "Food Waste", "Agricultural Waste", "Plastic Waste",
+    "Paper & Cardboard", "Industrial Waste", "E-Waste", "Textile Waste",
+    "Construction Waste", "Biomass Waste", "Mixed Waste", "Other",
   ];
 
   // ─── Render ──────────────────────────────────────────────────
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 font-sans">
-      {/* Header */}
-      <div className="mb-6 flex items-center gap-3">
-        <button
-          onClick={() => navigate("/dashboard/listings")}
-          className="rounded-xl p-2 transition hover:bg-gray-100"
-          aria-label="Go back"
-        >
-          <ArrowLeft className="h-5 w-5 text-gray-600" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-black text-gray-900">Post Waste Listing</h1>
-          <p className="mt-0.5 text-sm text-gray-500">
-            Add waste details so energy producers can request it. Pricing is automatically calculated.
-          </p>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#F4F7F5] pb-24 font-sans text-slate-900 selection:bg-[#9CF06B]/30">
+      
+      {/* Background Grid (Subtle) */}
+      <div 
+        className="absolute inset-0 pointer-events-none opacity-40"
+        style={{
+          backgroundImage: "radial-gradient(circle, rgba(17, 64, 45, 0.08) 1px, transparent 1px)",
+          backgroundSize: "24px 24px"
+        }}
+      />
 
-      {/* Stepper */}
-      <div className="mb-8 flex items-center gap-3">
-        {[1, 2, 3].map((item) => (
-          <div key={item} className="flex items-center gap-3">
-            <div
-              className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition ${
-                item === step
-                  ? "bg-[#11402D] text-white ring-4 ring-[#9CF06B]/30"
-                  : item < step
-                  ? "bg-green-100 text-green-700"
-                  : "bg-gray-100 text-gray-400"
-              }`}
+      <div className="relative mx-auto max-w-3xl px-4 sm:px-6 pt-10">
+        
+        {/* ─── Header ─── */}
+        <header className="mb-10">
+          <div className="flex items-center gap-4 mb-6">
+            <button
+              onClick={() => navigate("/dashboard/listings")}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
             >
-              {item < step ? <CheckCircle className="h-4 w-4" /> : item}
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Post Waste Listing</h1>
+              <p className="text-sm text-slate-500">Offer your waste to verified producers in the network.</p>
             </div>
-            {item < 3 && (
-              <div
-                className={`h-1 w-14 rounded-full transition ${
-                  item < step ? "bg-[#11402D]" : "bg-gray-200"
-                }`}
-              />
-            )}
           </div>
-        ))}
-      </div>
 
-      {/* Form */}
-      <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-        <form onSubmit={handleSubmit} noValidate>
-          {step === 1 && (
-            <div className="space-y-5">
-              {/* Waste Type & Category */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label="Waste Type"
-                  error={touched.waste_type && formErrors.waste_type}
-                  required
-                >
-                  <div className="relative">
-                    <Package className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <select
-                      name="waste_type"
-                      value={formData.waste_type}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={iconInputClass("waste_type")}
-                    >
-                      <option value="">Select waste type</option>
-                      {wasteTypes.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </Field>
-
-                <Field
-                  label="Category"
-                  error={touched.category && formErrors.category}
-                  required
-                >
-                  <div className="relative">
-                    <Tag className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <select
-                      name="category"
-                      value={formData.category}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={iconInputClass("category")}
-                    >
-                      <option value="">Select category</option>
-                      <option value="food_waste">Food Waste</option>
-                      <option value="agricultural">Agricultural Waste</option>
-                      <option value="plastic">Plastic Waste</option>
-                      <option value="industrial">Industrial Waste</option>
-                      <option value="biomass">Biomass Waste</option>
-                      <option value="mixed">Mixed Waste</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                </Field>
-              </div>
-
-              {/* Quantity & Unit */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label="Quantity"
-                  error={touched.quantity && formErrors.quantity}
-                  required
-                >
-                  <input
-                    type="number"
-                    name="quantity"
-                    value={formData.quantity}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="500"
-                    min="0.01"
-                    step="0.01"
-                    className={inputClass("quantity")}
-                  />
-                </Field>
-
-                <Field label="Unit">
-                  <select
-                    name="unit"
-                    value={formData.unit}
-                    onChange={handleChange}
-                    className={inputClass("unit")}
+          {/* ─── Stepper ─── */}
+          <div className="flex items-center justify-between sm:justify-start sm:gap-4">
+            {[
+              { num: 1, label: "Waste Details" },
+              { num: 2, label: "Logistics" },
+              { num: 3, label: "Finalize" },
+            ].map((s, i) => (
+              <div key={s.num} className="flex items-center gap-4">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 ${
+                      step === s.num
+                        ? "bg-[#11402D] text-white ring-4 ring-[#11402D]/10"
+                        : step > s.num
+                        ? "bg-[#9CF06B] text-[#11402D]"
+                        : "bg-slate-200 text-slate-500"
+                    }`}
                   >
-                    <option value="kg">Kilograms</option>
-                    <option value="tons">Tons</option>
-                    <option value="cubic_metres">Cubic Metres</option>
-                  </select>
-                </Field>
-              </div>
-
-              {/* Pricing info */}
-              <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-800">
-                <p className="font-medium">💡 Platform Pricing</p>
-                <p className="mt-1 text-xs leading-relaxed">
-                  The platform automatically calculates the <strong>waste value</strong> and{" "}
-                  <strong>transport fee</strong> based on the waste type and quantity.
-                  <br />
-                  A <strong>5% platform fee</strong> is added to the total.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={nextStep}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#11402D] py-3.5 font-bold text-white transition hover:bg-[#0E2A1C] focus:outline-none focus:ring-4 focus:ring-[#9CF06B]/50"
-              >
-                Continue <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-5">
-              {/* Location & Pickup Address */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label="Location"
-                  error={touched.location && formErrors.location}
-                  required
-                >
-                  <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="location"
-                      value={formData.location}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Nairobi, Kenya"
-                      className={iconInputClass("location")}
-                    />
+                    {step > s.num ? <Check className="h-4 w-4" /> : s.num}
                   </div>
-                </Field>
-
-                <Field
-                  label="Pickup Address"
-                  error={touched.pickup_address && formErrors.pickup_address}
-                  required
-                >
-                  <div className="relative">
-                    <Building2 className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="pickup_address"
-                      value={formData.pickup_address}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Street, building, gate"
-                      className={iconInputClass("pickup_address")}
-                    />
-                  </div>
-                </Field>
+                  <span className={`text-sm font-semibold hidden sm:block ${step === s.num ? "text-slate-900" : step > s.num ? "text-slate-700" : "text-slate-400"}`}>
+                    {s.label}
+                  </span>
+                </div>
+                {i < 2 && (
+                  <div className={`h-px w-8 sm:w-16 ${step > s.num ? "bg-[#9CF06B]" : "bg-slate-200"}`} />
+                )}
               </div>
+            ))}
+          </div>
+        </header>
 
-              {/* Pickup Date & Time */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label="Pickup Date"
-                  error={touched.pickup_date && formErrors.pickup_date}
-                  required
+        {/* ─── Form Card ─── */}
+        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+          <form onSubmit={handleSubmit} noValidate>
+            <AnimatePresence mode="wait">
+              
+              {/* ═══ STEP 1: Details ═══ */}
+              {step === 1 && (
+                <motion.div
+                  key="step1"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-6 sm:p-8 space-y-8"
                 >
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="date"
-                      name="pickup_date"
-                      value={formData.pickup_date}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      min={new Date().toISOString().split("T")[0]}
-                      className={iconInputClass("pickup_date")}
-                    />
-                  </div>
-                </Field>
+                  <div className="space-y-6">
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="Waste Type" error={touched.waste_type && formErrors.waste_type} required>
+                        <div className={`relative group ${touched.waste_type && formErrors.waste_type ? "error" : ""}`}>
+                          <Package className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <select
+                            name="waste_type"
+                            value={formData.waste_type}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-10 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          >
+                            <option value="">Select type...</option>
+                            {wasteTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                          </select>
+                          <ChevronRight className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 rotate-90 pointer-events-none" />
+                        </div>
+                      </Field>
 
-                <Field
-                  label="Pickup Time"
-                  error={touched.pickup_time && formErrors.pickup_time}
-                  required
-                >
-                  <div className="relative">
-                    <Clock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="time"
-                      name="pickup_time"
-                      value={formData.pickup_time}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={iconInputClass("pickup_time")}
-                    />
-                  </div>
-                </Field>
-              </div>
-
-              {/* Availability Window */}
-              <Field label="Availability Window">
-                <select
-                  name="availability_window"
-                  value={formData.availability_window}
-                  onChange={handleChange}
-                  className={inputClass("availability_window")}
-                >
-                  <option value="business_hours">Business Hours (8AM – 6PM)</option>
-                  <option value="extended">Extended Hours (6AM – 10PM)</option>
-                  <option value="24_7">24/7</option>
-                  <option value="weekdays_only">Weekdays Only</option>
-                  <option value="weekends_only">Weekends Only</option>
-                  <option value="by_appointment">By Appointment</option>
-                </select>
-              </Field>
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={prevStep}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gray-100 py-3.5 font-semibold text-gray-700 transition hover:bg-gray-200"
-                >
-                  <ChevronLeft className="h-5 w-5" /> Back
-                </button>
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#11402D] py-3.5 font-bold text-white transition hover:bg-[#0E2A1C] focus:outline-none focus:ring-4 focus:ring-[#9CF06B]/50"
-                >
-                  Continue <ChevronRight className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-5">
-              {/* ─── NEW INFO BOX ───────────────────────────── */}
-              <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-800">
-                <p className="font-medium">📧 Producer Notifications</p>
-                <p className="mt-1 text-xs leading-relaxed">
-                  Once you post this listing, all registered <strong>energy producers</strong> will receive an email notification with the details.
-                  They can then request your waste directly from the marketplace.
-                </p>
-              </div>
-
-              {/* Description */}
-              <Field label="Description">
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  rows={4}
-                  placeholder="Describe the waste quality, source, condition, and any important details..."
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#9CF06B]"
-                />
-              </Field>
-
-              {/* Special Handling & Contact */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Special Handling">
-                  <div className="relative">
-                    <Info className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="special_handling"
-                      value={formData.special_handling}
-                      onChange={handleChange}
-                      placeholder="e.g. Needs sealed bags"
-                      className={iconInputClass("special_handling")}
-                    />
-                  </div>
-                </Field>
-
-                <Field label="Contact Person">
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="contact_person"
-                      value={formData.contact_person}
-                      onChange={handleChange}
-                      placeholder="Contact name"
-                      className={iconInputClass("contact_person")}
-                    />
-                  </div>
-                </Field>
-              </div>
-
-              {/* Contact Phone & Additional Notes */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Contact Phone">
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="contact_phone"
-                      value={formData.contact_phone}
-                      onChange={handleChange}
-                      placeholder="+254 700 000 000"
-                      className={iconInputClass("contact_phone")}
-                    />
-                  </div>
-                </Field>
-
-                <Field label="Additional Notes">
-                  <div className="relative">
-                    <FileText className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                    <input
-                      name="additional_notes"
-                      value={formData.additional_notes}
-                      onChange={handleChange}
-                      placeholder="Extra details"
-                      className={iconInputClass("additional_notes")}
-                    />
-                  </div>
-                </Field>
-              </div>
-
-              {/* Image Upload */}
-              <Field label="Waste Image">
-                <div
-                  onDrop={handleDrop}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setIsDragging(false);
-                  }}
-                  className={`relative rounded-2xl border-2 border-dashed p-6 text-center transition ${
-                    isDragging ? "border-[#11402D] bg-green-50" : "border-gray-300 bg-gray-50"
-                  }`}
-                >
-                  {imagePreview ? (
-                    <div className="relative inline-block">
-                      <img
-                        src={imagePreview}
-                        alt="Waste preview"
-                        className="max-h-56 rounded-xl object-contain"
-                      />
-                      <button
-                        type="button"
-                        onClick={removeImage}
-                        className="absolute -right-2 -top-2 rounded-full bg-red-500 p-1 text-white transition hover:bg-red-600"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                      <Field label="Category" error={touched.category && formErrors.category} required>
+                        <div className={`relative group ${touched.category && formErrors.category ? "error" : ""}`}>
+                          <Tag className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <select
+                            name="category"
+                            value={formData.category}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-10 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          >
+                            <option value="">Select category...</option>
+                            <option value="food_waste">Food Waste</option>
+                            <option value="agricultural">Agricultural Waste</option>
+                            <option value="plastic">Plastic Waste</option>
+                            <option value="industrial">Industrial Waste</option>
+                            <option value="biomass">Biomass Waste</option>
+                            <option value="mixed">Mixed Waste</option>
+                            <option value="other">Other</option>
+                          </select>
+                          <ChevronRight className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 rotate-90 pointer-events-none" />
+                        </div>
+                      </Field>
                     </div>
-                  ) : (
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="Quantity" error={touched.quantity && formErrors.quantity} required>
+                        <div className={`relative group ${touched.quantity && formErrors.quantity ? "error" : ""}`}>
+                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 group-focus-within:text-[#11402D]">#</span>
+                          <input
+                            type="number"
+                            name="quantity"
+                            value={formData.quantity}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            placeholder="e.g. 500"
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+
+                      <Field label="Unit">
+                        <div className="relative group">
+                          <Package className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <select
+                            name="unit"
+                            value={formData.unit}
+                            onChange={handleChange}
+                            className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-10 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          >
+                            <option value="kg">Kilograms (kg)</option>
+                            <option value="tons">Tons</option>
+                            <option value="cubic_metres">Cubic Metres</option>
+                          </select>
+                          <ChevronRight className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 rotate-90 pointer-events-none" />
+                        </div>
+                      </Field>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 flex gap-3 items-start">
+                    <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
                     <div>
-                      <Upload className="mx-auto mb-3 h-10 w-10 text-gray-400" />
-                      <p className="text-sm text-gray-500">
-                        Drag and drop an image or click to upload
+                      <h4 className="text-sm font-semibold text-blue-900">Platform Pricing Applies</h4>
+                      <p className="text-xs text-blue-700/80 mt-1 leading-relaxed">
+                        You don't need to set a price. The platform automatically applies the fixed waste value and transport fee configured by the admin.
                       </p>
-                      <p className="mt-1 text-xs text-gray-400">PNG or JPG, max 5MB</p>
                     </div>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                  />
-                </div>
-              </Field>
+                  </div>
 
-              {/* Status messages */}
-              {error && (
-                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                  <span>{error}</span>
-                </div>
+                  <div className="pt-4 border-t border-slate-100 flex justify-end">
+                    <button type="button" onClick={nextStep} className="flex items-center gap-2 rounded-xl bg-[#11402D] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0E2A1C]">
+                      Continue <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </motion.div>
               )}
 
-              {success && (
-                <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-                  <CheckCircle className="h-5 w-5 flex-shrink-0" />
-                  <span>{success}</span>
-                </div>
+              {/* ═══ STEP 2: Logistics ═══ */}
+              {step === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-6 sm:p-8 space-y-8"
+                >
+                  <div className="space-y-6">
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="City / Region" error={touched.location && formErrors.location} required>
+                        <div className={`relative group ${touched.location && formErrors.location ? "error" : ""}`}>
+                          <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="location"
+                            value={formData.location}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            placeholder="e.g. Nairobi"
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+
+                      <Field label="Pickup Address" error={touched.pickup_address && formErrors.pickup_address} required>
+                        <div className={`relative group ${touched.pickup_address && formErrors.pickup_address ? "error" : ""}`}>
+                          <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="pickup_address"
+                            value={formData.pickup_address}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            placeholder="Street, building..."
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="Pickup Date" error={touched.pickup_date && formErrors.pickup_date} required>
+                        <div className={`relative group ${touched.pickup_date && formErrors.pickup_date ? "error" : ""}`}>
+                          <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            type="date"
+                            name="pickup_date"
+                            value={formData.pickup_date}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            min={new Date().toISOString().split("T")[0]}
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+
+                      <Field label="Pickup Time" error={touched.pickup_time && formErrors.pickup_time} required>
+                        <div className={`relative group ${touched.pickup_time && formErrors.pickup_time ? "error" : ""}`}>
+                          <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            type="time"
+                            name="pickup_time"
+                            value={formData.pickup_time}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+
+                    <Field label="Availability Window">
+                      <div className="relative group">
+                        <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                        <select
+                          name="availability_window"
+                          value={formData.availability_window}
+                          onChange={handleChange}
+                          className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-10 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                        >
+                          <option value="business_hours">Business Hours (8AM – 6PM)</option>
+                          <option value="extended">Extended Hours (6AM – 10PM)</option>
+                          <option value="24_7">24/7</option>
+                          <option value="weekdays_only">Weekdays Only</option>
+                          <option value="weekends_only">Weekends Only</option>
+                          <option value="by_appointment">By Appointment</option>
+                        </select>
+                        <ChevronRight className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 rotate-90 pointer-events-none" />
+                      </div>
+                    </Field>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex justify-between">
+                    <button type="button" onClick={prevStep} className="flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+                      <ChevronLeft className="h-4 w-4" /> Back
+                    </button>
+                    <button type="button" onClick={nextStep} className="flex items-center gap-2 rounded-xl bg-[#11402D] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0E2A1C]">
+                      Continue <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </motion.div>
               )}
 
-              {/* Navigation buttons */}
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={prevStep}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gray-100 py-3.5 font-semibold text-gray-700 transition hover:bg-gray-200"
+              {/* ═══ STEP 3: Finalize ═══ */}
+              {step === 3 && (
+                <motion.div
+                  key="step3"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-6 sm:p-8 space-y-8"
                 >
-                  <ChevronLeft className="h-5 w-5" /> Back
-                </button>
+                  <div className="space-y-6">
+                    {/* Image Upload */}
+                    <Field label="Waste Image (Optional)">
+                      <div
+                        onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleImage(e.dataTransfer.files?.[0]); }}
+                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                        onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+                        className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
+                          isDragging ? "border-[#11402D] bg-[#11402D]/5" : "border-slate-300 bg-slate-50 hover:border-[#11402D]/50 hover:bg-slate-100/50"
+                        }`}
+                      >
+                        {imagePreview ? (
+                          <div className="relative inline-block group">
+                            <img src={imagePreview} alt="Waste" className="max-h-64 rounded-xl object-contain shadow-sm border border-slate-200" />
+                            <button
+                              type="button"
+                              onClick={removeImage}
+                              className="absolute -right-3 -top-3 rounded-full bg-white p-2 text-slate-400 shadow-md border border-slate-100 transition hover:text-red-500 hover:scale-105"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="pointer-events-none">
+                            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm border border-slate-200">
+                              <Upload className="h-5 w-5 text-slate-600" />
+                            </div>
+                            <p className="text-sm font-semibold text-slate-700">Click to upload or drag and drop</p>
+                            <p className="mt-1 text-xs text-slate-400">SVG, PNG, JPG (max. 5MB)</p>
+                          </div>
+                        )}
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleImage(e.target.files?.[0])}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        />
+                      </div>
+                    </Field>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#11402D] py-3.5 font-bold text-white transition hover:bg-[#0E2A1C] disabled:opacity-70"
-                >
-                  {loading ? (
-                    <>
-                      <Loader className="h-5 w-5 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="h-5 w-5" />
-                      Create Listing
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
-        </form>
+                    <Field label="Description">
+                      <textarea
+                        name="description"
+                        value={formData.description}
+                        onChange={handleChange}
+                        rows={4}
+                        placeholder="Describe the quality, source, and condition of the waste..."
+                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                      />
+                    </Field>
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="Special Handling (Optional)">
+                        <div className="relative group">
+                          <Info className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="special_handling"
+                            value={formData.special_handling}
+                            onChange={handleChange}
+                            placeholder="e.g. Needs sealed bags"
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+
+                      <Field label="Additional Notes (Optional)">
+                        <div className="relative group">
+                          <FileText className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="additional_notes"
+                            value={formData.additional_notes}
+                            onChange={handleChange}
+                            placeholder="Any extra details"
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <Field label="Contact Person">
+                        <div className="relative group">
+                          <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="contact_person"
+                            value={formData.contact_person}
+                            onChange={handleChange}
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+
+                      <Field label="Contact Phone">
+                        <div className="relative group">
+                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#11402D] transition-colors" />
+                          <input
+                            name="contact_phone"
+                            value={formData.contact_phone}
+                            onChange={handleChange}
+                            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#11402D] focus:ring-4 focus:ring-[#11402D]/10"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4 border border-slate-200 flex gap-3 items-start">
+                    <ShieldCheck className="h-5 w-5 text-slate-500 shrink-0 mt-0.5" />
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      By publishing this listing, all active energy producers will be notified via email and it will appear in their marketplace.
+                    </p>
+                  </div>
+
+                  <AnimatePresence>
+                    {error && (
+                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-100 p-3 text-sm font-medium text-red-600">
+                        <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+                      </motion.div>
+                    )}
+                    {success && (
+                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-sm font-medium text-emerald-700">
+                        <CheckCircle className="h-4 w-4 shrink-0" /> {success}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div className="pt-4 border-t border-slate-100 flex justify-between">
+                    <button type="button" onClick={prevStep} className="flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+                      <ChevronLeft className="h-4 w-4" /> Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="flex items-center gap-2 rounded-xl bg-[#11402D] px-8 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0E2A1C] disabled:opacity-70"
+                    >
+                      {loading ? <><Loader className="h-4 w-4 animate-spin" /> Publishing...</> : <><CheckCircle className="h-4 w-4" /> Publish Listing</>}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </form>
+        </div>
       </div>
     </div>
   );
 }
 
-// ─── Field component ──────────────────────────────────────────
+// ─── Standard Field Wrapper ───────────────────────────────────
 function Field({ label, error, required, children }) {
   return (
-    <div>
-      <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+    <div className="space-y-1.5">
+      <label className="block text-sm font-semibold text-slate-700">
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>
       {children}
-      {error && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-red-500">
-          <AlertCircle className="h-3 w-3" />
-          {error}
-        </p>
-      )}
+      <AnimatePresence>
+        {error && (
+          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-1.5 text-xs font-medium text-red-500">
+            <AlertCircle className="h-3 w-3 shrink-0" /> {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
